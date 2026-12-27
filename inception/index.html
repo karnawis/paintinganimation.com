@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Inception, a painting animation on glass</title>
+<meta property="og:title" content="Inception, a painting animation on glass">
+<meta property="og:url" content="https://paintinganimation.com/inception/">
+<link rel="shortcut icon" href="../assets/img/favicon.ico">
+<meta name="description" content="A one-minute interactive experience painted by hand on glass by Sura Karnawi.">
+<style>
+  :root { --vignette:#06143a; --ink:var(--vignette); --light:#e9e2cf; --dim:#a9ad9f; --seed:#c4492f; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--ink); color:var(--light);
+    font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif; }
+  #viewerContainer { position:fixed; inset:0; touch-action:none; user-select:none; -webkit-user-select:none; outline:none; }
+  #stage { position:absolute; inset:0; width:100%; height:100%; }
+
+  #viewerContainer::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(ellipse 71% 71% at 50% 50%, transparent 56%, color-mix(in srgb, var(--vignette) 50%, transparent) 78%, var(--vignette) 100%); }
+  .playing::after { content:""; position:fixed; inset:auto 0 0; height:250px; pointer-events:none;
+    background:linear-gradient(transparent, color-mix(in srgb, var(--vignette) 14%, transparent) 25%, color-mix(in srgb, var(--vignette) 62%, transparent) 55%, color-mix(in srgb, var(--vignette) 85%, transparent)); }
+  .hint, .root { z-index:1; } .card { z-index:2; }
+  .hint { position:fixed; left:0; right:0; bottom:92px; text-align:center; font-size:20px; padding:0 24px;
+    pointer-events:none; opacity:0; transition:opacity .7s; text-shadow:0 1px 14px #000, 0 0 4px #000; }
+  .hint.on { opacity:1; }
+
+  .root { position:fixed; left:50%; bottom:22px; width:min(620px, calc(100vw - 40px)); height:52px;
+    transform:translateX(-50%); opacity:0; transition:opacity .8s; pointer-events:none; }
+  .playing .root { opacity:1; pointer-events:auto; }
+  .root svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .root path { fill:none; stroke:var(--light); stroke-width:1.6; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+  .root .ghost { opacity:.28; }
+  .root button { position:absolute; top:50%; width:44px; height:44px; margin:-22px 0 0 -22px; padding:0; border:0;
+    background:none; cursor:pointer; }
+  .root button::before { content:""; position:absolute; left:16px; top:14px; width:12px; height:16px;
+    border-radius:60% 40% 55% 45%; transform:rotate(24deg); background:var(--dim); transition:background .4s, scale .4s; }
+  .root button.done::before { background:var(--light); }
+  .root button.now::before { background:var(--seed); scale:1.35; }
+  button:focus-visible { outline:2px solid var(--light); outline-offset:2px; border-radius:6px; }
+
+  .card { position:fixed; inset:0; display:grid; place-content:center; justify-items:center; text-align:center; padding:24px;
+    background:radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--vignette) 78%, transparent), color-mix(in srgb, var(--vignette) 40%, transparent) 75%);
+    transition:opacity .9s, visibility .9s; }
+  .card.off { opacity:0; visibility:hidden; pointer-events:none; }
+  h1 { font-weight:400; font-size:clamp(52px, 11vw, 124px); line-height:1; letter-spacing:-.025em; margin:0 0 18px; }
+  .card p { font-size:20px; line-height:1.5; margin:0 0 32px; max-width:30ch; }
+  .card button { font:inherit; font-size:20px; color:var(--light); background:var(--seed); border:0; cursor:pointer;
+    padding:14px 34px; border-radius:30px 26px 32px 24px; }
+  .card button:hover { background:#d5583c; }
+  .home { margin-top:26px; color:var(--light); font-size:17px; text-underline-offset:4px; }
+  .card button:disabled { background:#47514f; cursor:default; }
+
+  @media (prefers-reduced-motion:reduce) { * { transition-duration:.01s !important; } }
+</style>
+</head>
+<body>
+
+<div id="viewerContainer" tabindex="0" role="application" aria-label="Interactive painting. Arrow keys move, space bar touches.">
+  <canvas id="stage"></canvas>
+</div>
+
+<div class="hint" id="hint" aria-live="polite"></div>
+<nav class="root" id="root" aria-label="Scenes"></nav>
+
+<div class="card" id="card">
+  <h1 id="cardTitle">Inception</h1>
+  <p id="cardText">Painted by hand on glass. Nothing moves until you do.</p>
+  <button id="begin" disabled>Loading paintings</button>
+  <a class="home" href="../index.html">Painting Animation home</a>
+</div>
+
+<script src="scenes.js"></script>
+<script>
+/* =====================================================================
+   1. Loading
+   ===================================================================== */
+function loadSequence(spec) {
+  if (!spec) return Promise.resolve([]);
+  return Promise.all(Array.from({ length: spec.count }, (_, i) => new Promise((resolve) => {
+    const img = new Image();
+    const src = `paintings/${spec.folder}/${String(i + 1).padStart(2, "0")}.webp`;
+    img.onload = () => resolve(img);
+    img.onerror = () => { console.warn("Failed to load:", src); resolve(null); };
+    img.src = src;
+  }))).then((list) => list.filter(Boolean));
+}
+
+// One scene after another, so the first is ready as early as possible
+async function loadAll() {
+  for (const s of SCENES) {
+    [s.bg, s.obj] = await Promise.all([loadSequence(s.background), loadSequence(s.object)]);
+    s.ready = true;
+    if (s === SCENES[0]) { $("begin").disabled = false; $("begin").textContent = "Begin"; }
+  }
+}
+SCENES.forEach((s) => { s.bg = []; s.obj = []; s.ready = false; });
+const frameCount = (s) => Math.max(s.bg.length, s.obj.length, 1);
+
+/* =====================================================================
+   2. State and input
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const viewer = $("viewerContainer"), stage = $("stage"), ctx = stage.getContext("2d");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const mod = (a, n) => ((a % n) + n) % n;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+let W = 0, H = 0, dpr = 1;
+let playing = false, index = 0, sceneTime = 0, transition = null, ending = false;
+let sinceInput = 99, gestureDone = false;
+let pointer = { x: .5, y: .5, down: false, angle: null };
+let float = { x: 0, y: 0 };
+const newView = () => ({ target: 0, frame: 0, prev: 0, fade: 1, clock: 0, beat: -1 });
+let view = newView();
+
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  stage.width = W * dpr; stage.height = H * dpr;
+}
+addEventListener("resize", resize); resize();
+
+function moveTo(x, y) {
+  const dx = (x - pointer.x) * W, dy = (y - pointer.y) * H;
+  const g = SCENES[index].gesture;
+  pointer.x = x; pointer.y = y;
+  if (!playing || transition) { pointer.angle = null; return; }
+  const dist = Math.hypot(dx, dy);
+  if (dist < .5) return;
+  sinceInput = 0;
+  if (g === "slide")  { view.target = clamp(x, 0, .9999); gestureDone = true; }
+  if (g === "travel") { view.target += dist / (Math.min(W, 1100) * .9); gestureDone = true; }
+  if (g === "circle") {
+    const px = (x - .5) * W, py = (y - .5) * H, a = Math.atan2(py, px);
+    if (Math.hypot(px, py) > 30) {
+      if (pointer.angle !== null) {
+        let d = a - pointer.angle;
+        if (d > Math.PI) d -= 2 * Math.PI;
+        if (d < -Math.PI) d += 2 * Math.PI;
+        view.target += d / (2 * Math.PI);
+        gestureDone = true;
+      }
+      pointer.angle = a;
+    } else pointer.angle = null;
+  }
+}
+function press() {
+  pointer.down = true;
+  if (!playing || transition) return;
+  sinceInput = 0;
+  const g = SCENES[index].gesture;
+  if (g === "tap")  { view.target = Math.min(.9999, view.target + .2); gestureDone = true; }
+  if (g === "beat") { view.beat = 0; gestureDone = true; }
+  if (g === "hold") gestureDone = true;
+}
+const release = () => { pointer.down = false; };
+
+viewer.addEventListener("pointerdown", (e) => {
+  viewer.setPointerCapture(e.pointerId);
+  // A new finger landing elsewhere is not a movement
+  pointer.x = e.clientX / W; pointer.y = e.clientY / H; pointer.angle = null;
+  press();
+});
+viewer.addEventListener("pointermove", (e) => moveTo(e.clientX / W, e.clientY / H));
+viewer.addEventListener("pointerup", release);
+viewer.addEventListener("pointercancel", release);
+addEventListener("blur", release);
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "BUTTON" || !playing) return;
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
+  if (step) {
+    e.preventDefault();
+    if (SCENES[index].gesture === "circle") { view.target += step / 24; sinceInput = 0; gestureDone = true; }
+    else moveTo(clamp(pointer.x + step * .05, 0, 1), pointer.y);
+  }
+  if (e.key === " ") { e.preventDefault(); if (!e.repeat) press(); }
+});
+addEventListener("keyup", (e) => { if (e.key === " ") release(); });
+
+/* =====================================================================
+   3. The minute: scenes, time and transitions
+   ===================================================================== */
+function goTo(next) {
+  if (transition || !SCENES[next].ready) return;
+  transition = { from: index, fromView: view, t: 0 };
+  index = next; view = newView(); sceneTime = 0; gestureDone = false; sinceInput = 0; pointer.angle = null;
+  if (SCENES[next].gesture === "slide") view.target = clamp(pointer.x, 0, .9999);
+  view.frame = view.prev = Math.floor(view.target * frameCount(SCENES[next]));
+}
+
+function update(dt) {
+  float.x += ((pointer.x - .5) - float.x) * Math.min(1, dt * 4);
+  float.y += ((pointer.y - .5) - float.y) * Math.min(1, dt * 4);
+  if (transition) {
+    transition.t += dt / SETTINGS.transitionSeconds;
+    if (transition.t >= 1) {
+      transition = null;
+      if (ending) { ending = false; showEnd(); }
+    }
+  }
+  const s = SCENES[index], v = view, n = frameCount(s);
+  if (playing && !transition) {
+    if (pointer.down && s.gesture === "hold") {
+      sinceInput = 0; v.target = Math.min(.9999, v.target + dt / 4);
+    } else {
+      sinceInput += dt;
+      if (s.gesture === "hold") v.target = Math.max(0, v.target - dt / 8);
+    }
+    if (s.gesture === "beat" && v.beat >= 0) {
+      const length = 2 * n / SETTINGS.framesPerSecond;
+      v.beat += dt / length; sinceInput = 0;
+      v.target = clamp(1 - Math.abs(v.beat * 2 - 1), 0, .9999);
+      if (v.beat >= 1) { v.beat = -1; v.target = 0; }
+    }
+    // Time only passes while the visitor is affecting the painting
+    if (sinceInput < SETTINGS.idleSeconds) sceneTime += dt;
+    if (sceneTime >= s.seconds) {
+      if (index < SCENES.length - 1) goTo(index + 1);
+      else if (!ending) {      // the end: grown roots shrink back into the bean
+        ending = true; playing = false; goTo(0);
+        view.frame = view.prev = frameCount(SCENES[0]) - 1; view.target = 0;
+      }
+    }
+  }
+  stepFrames(view, frameCount(SCENES[index]), dt);
+}
+
+// Walk one painting at a time towards the target, so no frame is ever skipped
+function stepFrames(v, n, dt) {
+  v.clock += dt;
+  v.fade = Math.min(1, v.fade + dt * SETTINGS.framesPerSecond);
+  const want = Math.floor(v.target * n);
+  if (want !== v.frame && v.clock >= 1 / SETTINGS.framesPerSecond) {
+    v.prev = v.frame; v.frame += Math.sign(want - v.frame); v.fade = 0; v.clock = 0;
+  }
+}
+
+/* =====================================================================
+   4. Drawing
+   ===================================================================== */
+// Two layers may have different frame counts: spread both over the full gesture
+function pick(list, frame, n) {
+  if (!list.length) return null;
+  return list[Math.round(mod(frame, n) / Math.max(1, n - 1) * (list.length - 1))];
+}
+// Nearly full width with natural height, but never cropping away too much of the painting
+function backgroundScale(iw, ih) {
+  const keep = SETTINGS.backgroundVisible;
+  return W >= H ? Math.min(W * SETTINGS.backgroundWidth / iw, H / (ih * keep))
+                : Math.min(H / ih, W / (iw * keep));
+}
+// Fade the painting's own edges into the vignette colour, so no hard line shows
+function softenEdges(x, y, w, h) {
+  const solid = SETTINGS.vignette, clear = solid + "00", f = Math.min(w, h) * .11;
+  const strip = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, solid); g.addColorStop(.35, solid + "b0"); g.addColorStop(1, clear);
+    ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh);
+  };
+  if (x > 0)     strip(x, 0, x + f, 0, x - 1, y - 1, f + 1, h + 2);
+  if (x + w < W) strip(x + w, 0, x + w - f, 0, x + w - f, y - 1, f + 1, h + 2);
+  if (y > 0)     strip(0, y, 0, y + f, x - 1, y - 1, w + 2, f + 1);
+  if (y + h < H) strip(0, y + h, 0, y + h - f, x - 1, y + h - f, w + 2, f + 1);
+}
+function drawScene(i, v, scale, alpha) {
+  const s = SCENES[i], n = frameCount(s);
+  const d = calm ? 0 : SETTINGS.depth * Math.min(W, H);
+  const layer = (img, a, isObject) => {
+    if (!img || a <= 0) return;
+    const iw = img.naturalWidth, ih = img.naturalHeight, box = Math.min(W * 1.15, H) * (s.objectSize || .6);
+    const k = isObject ? Math.min(box * 1.3 / iw, box / ih) : backgroundScale(iw, ih);
+    const shift = isObject ? 2.5 : 1;       // the nearer layer moves more, like stacked glass
+    ctx.globalAlpha = a * alpha;
+    const x = (W - iw * k) / 2 - float.x * d * shift, y = (H - ih * k) / 2 - float.y * d * shift;
+    ctx.drawImage(img, x, y, iw * k, ih * k);
+    if (!isObject) softenEdges(x, y, iw * k, ih * k);
+  };
+  ctx.save();
+  ctx.translate(W / 2, H / 2); ctx.scale(scale, scale); ctx.translate(-W / 2, -H / 2);
+  const bg = pick(s.bg, v.frame, n), bgBefore = pick(s.bg, v.prev, n);
+  const ob = pick(s.obj, v.frame, n), obBefore = pick(s.obj, v.prev, n);
+  if (bg !== bgBefore) layer(bgBefore, 1);
+  layer(bg, bg !== bgBefore ? v.fade : 1);
+  if (ob !== obBefore) { layer(obBefore, 1 - v.fade, true); layer(ob, v.fade, true); } else layer(ob, 1, true);
+  ctx.restore();
+}
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (transition) {            // fall into the centre of one painting and out into the next
+    const t = transition.t, e = t * t * (3 - 2 * t);
+    drawScene(index, view, 1, 1);
+    drawScene(transition.from, transition.fromView, calm ? 1 : 1 + 2.4 * e * e, 1 - e);
+  } else drawScene(index, view, 1, 1);
+}
+
+/* =====================================================================
+   5. Root timeline, hints, cards
+   ===================================================================== */
+const N = SCENES.length;
+const rootPath = "M0 27 C60 8 90 44 150 25 S250 10 300 28 S420 42 470 24 S560 14 620 27";
+$("root").innerHTML = `<svg viewBox="0 0 620 52" preserveAspectRatio="none" aria-hidden="true">
+  <path class="ghost" d="${rootPath}"/><path id="grown" d="${rootPath}" pathLength="1" stroke-dasharray="1 2"/></svg>`;
+const seeds = SCENES.map((s, i) => {
+  const b = document.createElement("button");
+  b.setAttribute("aria-label", `Scene ${i + 1}: ${s.name}`); b.title = s.name;
+  b.style.left = `${(i + .5) / N * 100}%`;
+  b.onclick = () => { if (i !== index) goTo(i); viewer.focus(); };
+  $("root").appendChild(b); return b;
+});
+function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
+function drawInterface() {
+  const s = SCENES[index], part = clamp(sceneTime / s.seconds, 0, 1);
+  $("grown").style.strokeDashoffset = 1 - (index + part) / N;
+  seeds.forEach((b, i) => { b.className = i === index ? "now" : i < index ? "done" : ""; });
+  const show = playing && !transition && (!gestureDone || sinceInput > 2.5);
+  if (show) setText($("hint"), s.hint);
+  $("hint").classList.toggle("on", show);
+}
+function showEnd() {
+  document.body.classList.remove("playing");
+  $("cardTitle").textContent = "Bean, again"; $("cardText").textContent = "The roots return to a dot in the sky.";
+  $("begin").textContent = "Begin again"; $("card").classList.remove("off");
+}
+$("begin").onclick = () => {
+  index = 0; view = newView(); sceneTime = 0; sinceInput = 0; gestureDone = false; transition = null;
+  playing = true; document.body.classList.add("playing"); $("card").classList.add("off"); viewer.focus();
+};
+
+/* =====================================================================
+   6. Go
+   ===================================================================== */
+document.documentElement.style.setProperty("--vignette", SETTINGS.vignette);
+loadAll();
+let last = performance.now();
+requestAnimationFrame(function tick(now) {
+  const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
+  update(dt); draw(); drawInterface();
+  requestAnimationFrame(tick);
+});
+</script>
+<script src="dev-label.js"></script> <!-- development only: delete this line and dev-label.js when finished -->
+</body>
+</html>
