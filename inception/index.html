@@ -49,9 +49,6 @@
   .home { margin-top:26px; color:var(--light); font-size:17px; text-underline-offset:4px; }
   .card button:disabled { background:#47514f; cursor:default; }
 
-  #notes { position:fixed; top:14px; left:14px; margin:0; padding:12px 14px; background:rgba(0,0,0,.72); color:#fff;
-    font:13px/1.55 ui-monospace,Menlo,Consolas,monospace; white-space:pre; pointer-events:none; border-radius:4px; }
-  #notes[hidden] { display:none; }
   @media (prefers-reduced-motion:reduce) { * { transition-duration:.01s !important; } }
 </style>
 </head>
@@ -63,7 +60,6 @@
 
 <div class="hint" id="hint" aria-live="polite"></div>
 <nav class="root" id="root" aria-label="Scenes"></nav>
-<pre id="notes" hidden></pre>
 
 <div class="card" id="card">
   <h1 id="cardTitle">Inception</h1>
@@ -169,7 +165,6 @@ viewer.addEventListener("pointerup", release);
 viewer.addEventListener("pointercancel", release);
 addEventListener("blur", release);
 addEventListener("keydown", (e) => {
-  if (e.key === "n" || e.key === "N") { $("notes").hidden = !$("notes").hidden; return; }
   if (e.target.tagName === "BUTTON" || !playing) return;
   const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
   if (step) {
@@ -299,14 +294,6 @@ function drawInterface() {
   const show = playing && !transition && (!gestureDone || sinceInput > 2.5);
   if (show) setText($("hint"), s.hint);
   $("hint").classList.toggle("on", show);
-  if (!$("notes").hidden) {
-    const done = SCENES.slice(0, index).reduce((a, x) => a + x.seconds + SETTINGS.transitionSeconds, 0) + sceneTime;
-    const total = SCENES.reduce((a, x) => a + x.seconds, 0) + (N - 1) * SETTINGS.transitionSeconds;
-    const n = frameCount(s);
-    setText($("notes"), `scene    ${index + 1}/${N} ${s.name}\ngesture  ${s.gesture}\nframe    ${mod(view.frame, n) + 1}/${n}` +
-      `\nart      background ${s.bg.length}, object ${s.obj.length}` +
-      `\ntime     ${done.toFixed(1)}s of ${total.toFixed(0)}s${playing && sinceInput >= SETTINGS.idleSeconds ? " (paused)" : ""}`);
-  }
 }
 function showEnd() {
   document.body.classList.remove("playing");
@@ -329,5 +316,6 @@ requestAnimationFrame(function tick(now) {
   requestAnimationFrame(tick);
 });
 </script>
+<script src="dev-label.js"></script> <!-- development only: delete this line and dev-label.js when finished -->
 </body>
 </html>

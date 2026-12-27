@@ -1,6 +1,18 @@
 # Inception: progress
 
-The experience is `index.html`. Order, gestures and lengths are in `scenes.js`. To add a painted sequence, run `python inception/tools/add_sequence.py "path/to/scans" 07-heart/object --width 800`, then list it in `scenes.js`. Press N while playing to see the scene, frame and time.
+The experience is `index.html`. The order, gestures and lengths are in `scenes.js`.
+
+| Segment | Photos |
+|---|---|
+| Bean | `paintings/bean/` |
+| Tunnel | `paintings/tunnel/` (background only) |
+| Egg | `paintings/egg/` |
+| Ear | `paintings/ear/` |
+| Hand | `paintings/hand/` |
+| Eye | `paintings/eye/` |
+
+**Change one photo:** save over the file with the same name.
+**Change a whole segment:** `python inception/tools/add_sequence.py "path/to/scans" bean/object --replace`
 
 _Last updated: 2026-12-27_
 
@@ -29,6 +41,7 @@ _Last updated: 2026-12-27_
 - [ ] Add sound: ambient, heartbeat, off until the visitor turns it on
 - [ ] Test on real phones and with a few visitors
 - [ ] Remove the `noindex` line in `index.html` when it should appear in search engines
+- [ ] When finished, delete `dev-label.js` and its line at the end of `index.html`
 - [ ] Merge it so it goes live on paintinganimation.com
 
 ## Open decisions
