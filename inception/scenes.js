@@ -53,5 +53,8 @@ const SETTINGS = {
   framesPerSecond: 12,     // fastest the paintings change; every frame is shown, none skipped
   transitionSeconds: 1.2,  // 6 segments x 9s + 5 transitions x 1.2s = 60s
   idleSeconds: 1.2,        // stop moving for this long and time stops too
+  backgroundWidth: 0.96,   // how much of the screen width the background fills (1 = all of it)
+  backgroundVisible: 0.72, // always show at least this much of each painting (higher = narrower)
+  vignette: "#06143a",     // dark phthalo blue around the edges. For phthalo green try "#06261f"
   depth: 0.012,            // how far the object floats above the background (0 = flat)
 };
