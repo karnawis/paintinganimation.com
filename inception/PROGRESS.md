@@ -11,7 +11,8 @@ The experience is `index.html`. The order, gestures and lengths are in `scenes.j
 | Hand | `paintings/hand/` |
 | Eye | `paintings/eye/` |
 
-**Change one photo:** save over the file with the same name.
+**Move an object:** change `objectX` and `objectY` in `scenes.js`.
+**Change one photo:** edit it as a PNG, then `python inception/tools/add_sequence.py "my-edit.png" bean/object/07 --replace`
 **Change a whole segment:** `python inception/tools/add_sequence.py "path/to/scans" bean/object --replace`
 
 _Last updated: 2026-12-27_
