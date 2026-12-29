@@ -15,3 +15,9 @@ if you change a picture in the photoshop then you'd need to run python to conver
 the pictures are inside inception/paintings
 it has python as a development tool
 
+
+Running the app
+you go to Inception then 
+```
+python3 -m http.server 8000
+
