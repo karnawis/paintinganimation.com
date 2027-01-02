@@ -21,3 +21,6 @@ you go to Inception then
 ```
 python3 -m http.server 8000
 
+View
+```
+http://localhost:8000/inception/
