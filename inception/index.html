@@ -273,7 +273,8 @@ function drawScene(i, v, scale, alpha) {
     const k = isObject ? Math.min(box * 1.3 / iw, box / ih) : backgroundScale(iw, ih);
     const shift = isObject ? 2.5 : 1;       // the nearer layer moves more, like stacked glass
     ctx.globalAlpha = a * alpha;
-    const x = (W - iw * k) / 2 - float.x * d * shift, y = (H - ih * k) / 2 - float.y * d * shift;
+    const moveX = isObject ? (s.objectX || 0) * W : 0, moveY = isObject ? (s.objectY || 0) * H : 0;
+    const x = (W - iw * k) / 2 - float.x * d * shift + moveX, y = (H - ih * k) / 2 - float.y * d * shift + moveY;
     ctx.drawImage(img, x, y, iw * k, ih * k);
     if (!isObject) softenEdges(x, y, iw * k, ih * k);
   };

@@ -5,6 +5,9 @@
     Swap the photos of a segment:
         python inception/tools/add_sequence.py "path/to/scans" bean/object --replace
 
+    Swap one photo:
+        python inception/tools/add_sequence.py "my-edit.png" bean/object/07 --replace
+
     Start a new segment:
         python inception/tools/add_sequence.py "path/to/scans" heart/object
 
@@ -24,12 +27,41 @@ parser.add_argument("--replace", action="store_true", help="swap out the photos 
 parser.add_argument("--quality", type=int, default=82)
 args = parser.parse_args()
 
+def load(path):
+    image = Image.open(path)
+    image = image.convert("RGBA" if "A" in image.mode or "transparency" in image.info else "RGB")
+    if image.width > args.width:
+        image = image.resize((args.width, round(image.height * args.width / image.width)), Image.LANCZOS)
+    return image
+
+def warn_if_solid(image, name):
+    if "/object" in args.target and (image.mode == "RGB" or image.getchannel("A").getextrema()[0] == 255):
+        print(f"WARNING: {name} has no transparency, so it will show as a solid box. "
+              "In Photoshop, hide the background layer and export as PNG with Transparency ticked.")
+
+root = Path(__file__).resolve().parent.parent
+
+if args.source.is_file():          # one photo
+    if not re.fullmatch(r"[\w-]+/(background|object)/\d\d", args.target):
+        raise SystemExit("For one photo the target should look like bean/object/07")
+    photo = root / "paintings" / f"{args.target}.webp"
+    if not photo.exists():
+        raise SystemExit(f"{args.target} does not exist yet.")
+    if not args.replace:
+        raise SystemExit("Add --replace to swap this photo.")
+    image, before = load(args.source), Image.open(photo).size
+    if image.size != before:
+        print(f"Warning: the new photo is {image.size} and the old one is {before}, so it may jump. Keep the same canvas size.")
+    warn_if_solid(image, args.source.name)
+    image.save(photo, quality=args.quality, method=5)
+    print(f"Replaced paintings/{args.target}.webp")
+    raise SystemExit
+
 scans = sorted(p for p in args.source.iterdir() if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"})
 if not scans:
     raise SystemExit(f"No images found in {args.source}")
 if not re.fullmatch(r"[\w-]+/(background|object)", args.target):
     raise SystemExit("The target should look like bean/object or bean/background")
-root = Path(__file__).resolve().parent.parent
 out = root / "paintings" / args.target
 if args.source.resolve() == out.resolve():
     raise SystemExit("The scans folder and the target are the same folder.")
@@ -40,11 +72,9 @@ out.mkdir(parents=True, exist_ok=True)
 
 sizes, frames = set(), []
 for number, scan in enumerate(scans, 1):
-    image = Image.open(scan)
-    sizes.add(image.size)
-    image = image.convert("RGBA" if "A" in image.mode or "transparency" in image.info else "RGB")
-    if image.width > args.width:
-        image = image.resize((args.width, round(image.height * args.width / image.width)), Image.LANCZOS)
+    sizes.add(Image.open(scan).size)
+    image = load(scan)
+    warn_if_solid(image, scan.name)
     frames.append(image)
 
 # Every scan opened correctly, so it is safe to swap

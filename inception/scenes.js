@@ -4,11 +4,14 @@
    named 01.webp, 02.webp, 03.webp ...
 
    TO CHANGE PHOTOS
-     One frame:       save over the file with the same name, e.g. paintings/bean/object/07.webp
+     One frame:       edit it as a PNG, never as a WebP, then run the next line
+     One PNG:         python inception/tools/add_sequence.py "my-edit.png" bean/object/07 --replace
      Whole segment:   python inception/tools/add_sequence.py "path/to/scans" bean/object --replace
                       (this also corrects the count below)
 
    objectSize   how large the object is, as a share of the screen
+   objectX      moves the object sideways, as a share of the screen: 0.1 = right, -0.1 = left
+   objectY      moves the object up or down: 0.1 = down, -0.1 = up
    seconds      how long the segment lasts while the visitor is moving
    gesture      "slide"   left and right turns the frames
                 "travel"  any movement pushes forward, frames loop
@@ -22,7 +25,7 @@ const SCENES = [
   // ---------- BEAN ----------
   { name: "Bean", gesture: "slide", seconds: 9, hint: "Move across to grow the roots",
     background: { folder: "bean/background", count: 20 },
-    object:     { folder: "bean/object", count: 20 }, objectSize: 0.8 },
+    object:     { folder: "bean/object", count: 20 }, objectSize: 0.8, objectX: 0, objectY: 0 },
 
   // ---------- TUNNEL ----------
   { name: "Tunnel", gesture: "travel", seconds: 9, hint: "Keep moving to travel",
@@ -31,22 +34,22 @@ const SCENES = [
   // ---------- EGG ----------
   { name: "Egg", gesture: "tap", seconds: 9, hint: "Tap to divide the cells",
     background: { folder: "egg/background", count: 12 },
-    object:     { folder: "egg/object", count: 21 }, objectSize: 0.6 },
+    object:     { folder: "egg/object", count: 21 }, objectSize: 0.6, objectX: 0, objectY: 0 },
 
   // ---------- EAR ----------
   { name: "Ear", gesture: "circle", seconds: 9, hint: "Circle around the centre",
     background: { folder: "ear/background", count: 16 },
-    object:     { folder: "ear/object", count: 38 }, objectSize: 0.75 },
+    object:     { folder: "ear/object", count: 38 }, objectSize: 0.75, objectX: 0, objectY: 0 },
 
   // ---------- HAND ----------
   { name: "Hand", gesture: "slide", seconds: 9, hint: "Move slowly, left and right",
     background: { folder: "hand/background", count: 14 },
-    object:     { folder: "hand/object", count: 17 }, objectSize: 0.55 },
+    object:     { folder: "hand/object", count: 17 }, objectSize: 0.55, objectX: 0, objectY: 0 },
 
   // ---------- EYE ----------
   { name: "Eye", gesture: "hold", seconds: 9, hint: "Press and hold to open the eye",
     background: { folder: "eye/background", count: 31 },
-    object:     { folder: "eye/object", count: 27 }, objectSize: 0.7 },
+    object:     { folder: "eye/object", count: 27 }, objectSize: 0.7, objectX: 0, objectY: 0 },
 ];
 
 const SETTINGS = {
